@@ -4,7 +4,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Orb } from "@/components/Orb";
-import { OrbLarge } from "@/components/OrbLarge";
 import Tiko3D from "@/components/Tiko3D";
 import { requestMicPermission } from "@/lib/audio-permission";
 import { connectRealtime } from "@/lib/realtime-webrtc";
@@ -37,6 +36,75 @@ export default function HeroDemoPanel() {
   const [mode, setMode] = useState<Mode>("idle");
   const [composerMode, setComposerMode] = useState<ComposerMode>("type");
   const [orbOpen, setOrbOpen] = useState(false);
+
+  const floatingAnchorRef = useRef<HTMLDivElement>(null);
+  const workingAnchorRef = useRef<HTMLDivElement>(null);
+
+  const [tikoRect, setTikoRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const tikoVisible = mode === "idle" || orbOpen;
+
+  useEffect(() => {
+    if (!tikoVisible) return;
+
+    const anchor = mode === "idle"
+      ? floatingAnchorRef.current
+      : workingAnchorRef.current;
+
+    if (!anchor) return;
+
+    function syncPosition() {
+      if (!anchor) return;
+
+      const rect = anchor.getBoundingClientRect();
+
+      setTikoRect(previous => {
+        if (
+          previous &&
+          previous.top === rect.top &&
+          previous.left === rect.left &&
+          previous.width === rect.width &&
+          previous.height === rect.height
+        ) return previous;
+
+        return {
+          top: rect.top,
+          left: rect.left,
+          width: rect.width,
+          height: rect.height,
+        };
+      });
+    }
+
+    syncPosition();
+
+    const observer = new ResizeObserver(syncPosition);
+    observer.observe(anchor);
+
+    window.addEventListener("resize", syncPosition);
+    window.addEventListener("scroll", syncPosition, true);
+
+    let frame = 0;
+
+    function followAnchor() {
+      syncPosition();
+      frame = requestAnimationFrame(followAnchor);
+    }
+
+    frame = requestAnimationFrame(followAnchor);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", syncPosition);
+      window.removeEventListener("scroll", syncPosition, true);
+    };
+  }, [mode, orbOpen, tikoVisible]);
   const [messages, setMessages] = useState<DemoMessage[]>(starterMessages);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -621,16 +689,10 @@ function toggleTextSpeechCapture() {
         className="hero-orbOnly"
         style={{ display: mode === "idle" ? undefined : "none" }}
       >
-          <div className="hero-tiko3d-stage">
-            <Tiko3D
-              mode={mode === "idle" ? "floating" : "working"}
-              onActivate={() => {
-                setOrbOpen(true);
-                setComposerMode("speak");
-                setMode("panel");
-              }}
-            />
-          </div>
+          <div
+            ref={floatingAnchorRef}
+            className="hero-tiko3d-stage"
+          />
 
           <div className="hero-demoPanel-controls">
             <button
@@ -721,23 +783,17 @@ function toggleTextSpeechCapture() {
   className="hero-voiceOrbBtn"
   aria-label="Open chat mode"
   onClick={() => {
+    stopVoiceSession();
     setOrbOpen(false);
     setComposerMode("type");
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }}
 >
   <div className="hero-voiceOrb">
-<OrbLarge
-  state={
-    voiceState === "permission"
-      ? "thinking"
-      : voiceState === "error"
-      ? "sad"
-      : voiceState === "paused"
-      ? "idle"
-      : voiceState
-  }
-/>
+<div
+    ref={workingAnchorRef}
+    className="hero-tiko3d-working-anchor"
+  />
   </div>
 </button>
 
@@ -984,6 +1040,31 @@ function toggleTextSpeechCapture() {
         </div>
       ) : null}
 
+      <div
+        className="hero-tiko3d-surface"
+        style={{
+          position: "fixed",
+          top: tikoRect?.top ?? 0,
+          left: tikoRect?.left ?? 0,
+          width: tikoRect?.width ?? 0,
+          height: tikoRect?.height ?? 0,
+          zIndex: mode === "idle" ? 1 : 1002,
+          visibility:
+            tikoVisible && tikoRect ? "visible" : "hidden",
+          pointerEvents: mode === "idle" ? "auto" : "none",
+        }}
+      >
+        <Tiko3D
+          mode={mode === "idle" ? "floating" : "working"}
+          visible={tikoVisible}
+          onActivate={() => {
+            setOrbOpen(true);
+            setComposerMode("speak");
+            setMode("panel");
+          }}
+        />
+      </div>
+
       <style jsx>{`
         .hero-demoPanel {
           display: flex;
@@ -998,6 +1079,11 @@ function toggleTextSpeechCapture() {
           align-items: center;
           justify-content: center;
           gap: 1.1rem;
+        }
+
+        .hero-tiko3d-working-anchor {
+          width: 150px;
+          height: 150px;
         }
 
         .hero-tiko3d-stage {
