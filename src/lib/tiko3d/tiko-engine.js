@@ -14,6 +14,7 @@ export class TikoEngine {
     this.mode = options.mode || 'working';
 
     this.disposed = false;
+    this.visible = options.visible !== false;
     this.ready = false;
     this.model = null;
     this.dimensions = null;
@@ -304,8 +305,32 @@ export class TikoEngine {
 
     this.setMode(this.mode);
 
+    this.syncAnimationLoop();
+  }
+
+  setVisible(visible) {
+    if (this.disposed) return;
+
+    const next = Boolean(visible);
+
+    if (this.visible === next) return;
+
+    this.visible = next;
+
+    if (next && this.ready) {
+      this.setMode(this.mode);
+    }
+
+    this.syncAnimationLoop();
+  }
+
+  syncAnimationLoop() {
+    if (this.disposed) return;
+
     this.renderer.setAnimationLoop(
-      now => this.update(now)
+      this.ready && this.visible
+        ? now => this.update(now)
+        : null
     );
   }
 
@@ -410,7 +435,7 @@ export class TikoEngine {
   }
 
   update(now) {
-    if (!this.ready || this.disposed) return;
+    if (!this.ready || this.disposed || !this.visible) return;
 
     this.blink.update(now);
 

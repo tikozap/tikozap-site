@@ -2,6 +2,7 @@ export type TikoMode = 'floating' | 'working';
 
 export interface TikoEngineOptions {
   mode?: TikoMode;
+  visible?: boolean;
 }
 
 export class TikoEngine {
@@ -15,6 +16,7 @@ export class TikoEngine {
 
   initialize(): Promise<void>;
   setMode(mode: TikoMode): void;
+  setVisible(visible: boolean): void;
   resize(): void;
   hitTest(clientX: number, clientY: number): boolean;
   dispose(): void;

@@ -13,18 +13,21 @@ import type {
 
 interface Tiko3DProps {
   mode?: TikoMode;
+  visible?: boolean;
   className?: string;
   onActivate?: () => void;
 }
 
 export default function Tiko3D({
   mode = "working",
+  visible = true,
   className,
   onActivate,
 }: Tiko3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<TikoEngine | null>(null);
   const modeRef = useRef(mode);
+  const visibleRef = useRef(visible);
 
   const [status, setStatus] = useState<
     "loading" | "ready" | "error"
@@ -34,6 +37,11 @@ export default function Tiko3D({
     modeRef.current = mode;
     engineRef.current?.setMode(mode);
   }, [mode]);
+
+  useEffect(() => {
+    visibleRef.current = visible;
+    engineRef.current?.setVisible(visible);
+  }, [visible]);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +59,10 @@ export default function Tiko3D({
 
         engine = new TikoEngine(
           containerRef.current,
-          { mode: modeRef.current }
+          {
+            mode: modeRef.current,
+            visible: visibleRef.current,
+          }
         );
 
         engineRef.current = engine;
@@ -131,6 +142,7 @@ export default function Tiko3D({
       role="img"
       aria-label="Tiko, the TikoZap assistant"
       data-tiko-mode={mode}
+      data-tiko-visible={visible}
       data-tiko-status={status}
       style={{
         position: "relative",
