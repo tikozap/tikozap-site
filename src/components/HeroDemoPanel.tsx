@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Orb } from "@/components/Orb";
 import { OrbLarge } from "@/components/OrbLarge";
+import Tiko3D from "@/components/Tiko3D";
 import { requestMicPermission } from "@/lib/audio-permission";
 import { connectRealtime } from "@/lib/realtime-webrtc";
 import type { VoiceSessionState } from "@/lib/voice-state";
@@ -140,6 +141,7 @@ async function copyVoiceTranscript() {
 }
 
 function openPanel(nextMode: ComposerMode = "type") {
+  setOrbOpen(false);
   setComposerMode(nextMode);
   setMode("panel");
 }
@@ -615,16 +617,20 @@ function toggleTextSpeechCapture() {
 
   return (
     <aside className="hero-demoPanel" aria-label="TikoZap live demo preview">
-      {mode === "idle" ? (
-        <div className="hero-orbOnly">
-          <button
-            type="button"
-            className="hero-orbButton"
-            aria-label="Open Tiko demo"
-            onClick={() => openPanel("type")}
-          >
-            <Orb state="idle" tiltX={0} tiltY={0} />
-          </button>
+      <div
+        className="hero-orbOnly"
+        style={{ display: mode === "idle" ? undefined : "none" }}
+      >
+          <div className="hero-tiko3d-stage">
+            <Tiko3D
+              mode={mode === "idle" ? "floating" : "working"}
+              onActivate={() => {
+                setOrbOpen(true);
+                setComposerMode("speak");
+                setMode("panel");
+              }}
+            />
+          </div>
 
           <div className="hero-demoPanel-controls">
             <button
@@ -671,7 +677,6 @@ function toggleTextSpeechCapture() {
             </button>
           </div>
         </div>
-      ) : null}
 
       {mode === "panel" ? (
 <div className="hero-chatSafeZone">
@@ -993,6 +998,18 @@ function toggleTextSpeechCapture() {
           align-items: center;
           justify-content: center;
           gap: 1.1rem;
+        }
+
+        .hero-tiko3d-stage {
+          width: min(420px, 90vw);
+          height: 420px;
+          max-width: 100%;
+          position: relative;
+        }
+
+        .hero-orbOnly {
+          width: 100%;
+          min-width: 0;
         }
 
         .hero-orbButton {
