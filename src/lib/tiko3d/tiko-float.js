@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TikoFacing } from './tiko-facing.js';
+import { TIKO_DEBUG } from './tiko-debug.js';
 
 export class TikoFloat {
 
@@ -68,7 +69,7 @@ export class TikoFloat {
       back: 0
     };
 
-    window.tikoViewStats = () => {
+    if (TIKO_DEBUG) window.tikoViewStats = () => {
       const total = Object.values(this.viewTime)
         .reduce((a, b) => a + b, 0);
 
@@ -118,7 +119,7 @@ export class TikoFloat {
 
     scene.add(this.boundary);
 
-    console.log('[Tiko Float] Space ready', {
+    TIKO_DEBUG && console.log('[Tiko Float] Space ready', {
       body: this.bodySize.toArray(),
       space: this.spaceSize.toArray()
     });
@@ -152,7 +153,7 @@ export class TikoFloat {
     this.returning = false;
     this.active = true;
 
-    console.log('[Tiko Float] Started');
+    TIKO_DEBUG && console.log('[Tiko Float] Started');
   }
 
   stop() {
@@ -166,7 +167,7 @@ export class TikoFloat {
     this.pitch = 0;
     this.targetYaw = 0;
 
-    console.log('[Tiko Float] Stopped');
+    TIKO_DEBUG && console.log('[Tiko Float] Stopped');
   }
 
   returnHome(now = performance.now()) {
@@ -189,7 +190,7 @@ export class TikoFloat {
       1460
     );
 
-    console.log('[Tiko Float] Returning home');
+    TIKO_DEBUG && console.log('[Tiko Float] Returning home');
   }
 
   updateReturn(now) {
@@ -235,7 +236,7 @@ export class TikoFloat {
 
     if (t >= 1) {
       this.stop();
-      console.log('[Tiko Float] Home');
+      TIKO_DEBUG && console.log('[Tiko Float] Home');
     }
 
     return this.position;
@@ -391,7 +392,7 @@ export class TikoFloat {
 
       this.bounceCount++;
 
-      console.log(
+      TIKO_DEBUG && console.log(
         '[Tiko Float] Bounce',
         this.bounceCount
       );
