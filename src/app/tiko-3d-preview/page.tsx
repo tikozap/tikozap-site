@@ -87,7 +87,10 @@ export default function Tiko3DPreviewPage() {
               : "none",
         }}
       >
-        <Tiko3D mode={mode} />
+        <Tiko3D
+          mode={mode}
+          onActivate={() => setMode("working")}
+        />
       </div>
 
       <p

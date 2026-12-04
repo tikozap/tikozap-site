@@ -438,6 +438,64 @@ export class TikoEngine {
     );
   }
 
+  hitTest(clientX, clientY) {
+    if (
+      !this.ready ||
+      this.disposed ||
+      !this.model
+    ) return false;
+
+    const rect =
+      this.renderer.domElement.getBoundingClientRect();
+
+    if (!rect.width || !rect.height) return false;
+
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    ) return false;
+
+    const pointer = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+
+    this.model.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+
+    const raycaster = new THREE.Raycaster();
+
+    raycaster.setFromCamera(pointer, this.camera);
+
+    const hits = raycaster.intersectObject(
+      this.model,
+      true
+    );
+
+    return hits.some(hit => {
+      if (!hit.object.isMesh) return false;
+
+      let object = hit.object;
+
+      while (object) {
+        if (!object.visible) return false;
+        object = object.parent;
+      }
+
+      const material = Array.isArray(hit.object.material)
+        ? hit.object.material[hit.face?.materialIndex ?? 0]
+        : hit.object.material;
+
+      return Boolean(
+        material &&
+        material.visible &&
+        material.opacity > 0
+      );
+    });
+  }
+
   releaseModelResources() {
     for (const geometry of this.geometries) {
       geometry.dispose();

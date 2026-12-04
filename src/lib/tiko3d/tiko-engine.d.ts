@@ -16,5 +16,6 @@ export class TikoEngine {
   initialize(): Promise<void>;
   setMode(mode: TikoMode): void;
   resize(): void;
+  hitTest(clientX: number, clientY: number): boolean;
   dispose(): void;
 }

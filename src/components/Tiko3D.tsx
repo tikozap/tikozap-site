@@ -14,11 +14,13 @@ import type {
 interface Tiko3DProps {
   mode?: TikoMode;
   className?: string;
+  onActivate?: () => void;
 }
 
 export default function Tiko3D({
   mode = "working",
   className,
+  onActivate,
 }: Tiko3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<TikoEngine | null>(null);
@@ -96,6 +98,36 @@ export default function Tiko3D({
   return (
     <div
       className={className}
+      onPointerMove={event => {
+        const hit =
+          mode === "floating" &&
+          Boolean(onActivate) &&
+          engineRef.current?.hitTest(
+            event.clientX,
+            event.clientY
+          );
+
+        event.currentTarget.style.cursor =
+          hit ? "pointer" : "default";
+      }}
+      onPointerLeave={event => {
+        event.currentTarget.style.cursor = "default";
+      }}
+      onClick={event => {
+        if (mode !== "floating" || !onActivate) {
+          return;
+        }
+
+        if (
+          engineRef.current?.hitTest(
+            event.clientX,
+            event.clientY
+          )
+        ) {
+          event.currentTarget.style.cursor = "default";
+          onActivate();
+        }
+      }}
       role="img"
       aria-label="Tiko, the TikoZap assistant"
       data-tiko-mode={mode}
