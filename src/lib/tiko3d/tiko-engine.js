@@ -6,6 +6,7 @@ import { TikoBlink } from './tiko-blink.js';
 import { TikoMotion } from './tiko-motion.js';
 import { TikoFloat } from './tiko-float.js';
 import { TikoBehavior } from './tiko-behavior.js';
+import { TikoLiveBridge } from './tiko-live-bridge.js';
 
 export class TikoEngine {
   constructor(container, options = {}) {
@@ -23,6 +24,7 @@ export class TikoEngine {
     this.motion = null;
     this.float = null;
     this.behavior = null;
+    this.liveBridge = null;
 
     this.mouthMeshes = [];
 
@@ -301,6 +303,8 @@ export class TikoEngine {
 
     this.setPose('Idle_Smile');
 
+    this.liveBridge = new TikoLiveBridge(this);
+
     this.ready = true;
 
     this.setMode(this.mode);
@@ -357,6 +361,8 @@ export class TikoEngine {
 
     if (!this.ready || this.disposed) return;
 
+    this.liveBridge?.stop({ immediate: true });
+
     this.float.stop();
 
     this.motion.disable();
@@ -373,6 +379,44 @@ export class TikoEngine {
     }
 
     this.resize();
+  }
+
+  startLiveVoice() {
+    if (
+      !this.ready ||
+      this.disposed ||
+      this.mode !== 'working'
+    ) return;
+
+    this.liveBridge?.start();
+  }
+
+  prepareLiveAudio() {
+    if (this.disposed || !this.liveBridge) {
+      return Promise.resolve();
+    }
+
+    return this.liveBridge.prepareAudio();
+  }
+
+  attachLiveAudio(stream) {
+    if (this.disposed || !this.liveBridge) {
+      return Promise.resolve();
+    }
+
+    return this.liveBridge.attachAudio(stream);
+  }
+
+  handleLiveEvent(event) {
+    if (this.disposed) return;
+
+    this.liveBridge?.handleEvent(event);
+  }
+
+  stopLiveVoice() {
+    if (this.disposed) return;
+
+    this.liveBridge?.stop();
   }
 
   resize() {
@@ -437,7 +481,11 @@ export class TikoEngine {
   update(now) {
     if (!this.ready || this.disposed || !this.visible) return;
 
+    this.liveBridge?.update(now);
+
     this.blink.update(now);
+
+    this.liveBridge?.afterBlink(now);
 
     const offset = this.float.update(now);
 
@@ -553,6 +601,9 @@ export class TikoEngine {
     this.renderer.setAnimationLoop(null);
 
     this.resizeObserver.disconnect();
+
+    this.liveBridge?.dispose();
+    this.liveBridge = null;
 
     this.float?.stop();
     this.motion?.disable();
