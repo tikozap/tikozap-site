@@ -27,13 +27,31 @@ export class TikoLiveLipSync {
       this.context = new AudioContext();
     }
 
-    if (this.context.state === 'suspended') {
-      await this.context.resume();
+    const context = this.context;
+
+    if (context.state === 'suspended') {
+      await context.resume();
+    }
+
+    if (
+      this.context !== context ||
+      context.state === 'closed'
+    ) {
+      throw new Error('Tiko audio context was released.');
     }
   }
 
   async attach(stream) {
-    await this.prepare();
+    const preparation = this.prepare();
+    const context = this.context;
+
+    await preparation;
+
+    if (
+      !context ||
+      this.context !== context ||
+      context.state === 'closed'
+    ) return;
 
     this.detach();
 
@@ -169,6 +187,17 @@ export class TikoLiveLipSync {
       total > 0 ? energies[0] / total : 0;
 
     return this.metrics;
+  }
+
+  release() {
+    this.detach();
+
+    const context = this.context;
+    this.context = null;
+
+    if (context && context.state !== 'closed') {
+      context.close().catch(() => {});
+    }
   }
 
   detach() {

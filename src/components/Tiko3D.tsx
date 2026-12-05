@@ -1,7 +1,10 @@
 "use client";
 
 import {
+  forwardRef,
   useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -11,6 +14,16 @@ import type {
   TikoMode,
 } from "@/lib/tiko3d/tiko-engine";
 
+import type { RealtimeEvent } from "@/lib/realtime-webrtc";
+
+export interface Tiko3DHandle {
+  startLiveVoice(): boolean;
+  prepareLiveAudio(): Promise<void>;
+  attachLiveAudio(stream: MediaStream): Promise<void>;
+  handleLiveEvent(event: RealtimeEvent): void;
+  stopLiveVoice(): void;
+}
+
 interface Tiko3DProps {
   mode?: TikoMode;
   visible?: boolean;
@@ -18,27 +31,65 @@ interface Tiko3DProps {
   onActivate?: () => void;
 }
 
-export default function Tiko3D({
+const Tiko3D = forwardRef<Tiko3DHandle, Tiko3DProps>(
+function Tiko3D({
   mode = "working",
   visible = true,
   className,
   onActivate,
-}: Tiko3DProps) {
+}, ref) {
   const containerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<TikoEngine | null>(null);
   const modeRef = useRef(mode);
   const visibleRef = useRef(visible);
 
+  useImperativeHandle(ref, () => ({
+    startLiveVoice() {
+      const engine = engineRef.current;
+
+      if (
+        !engine ||
+        !engine.ready ||
+        engine.disposed ||
+        modeRef.current !== "working" ||
+        !visibleRef.current
+      ) {
+        return false;
+      }
+
+      engine.startLiveVoice();
+      return true;
+    },
+
+    prepareLiveAudio() {
+      return engineRef.current?.prepareLiveAudio()
+        ?? Promise.resolve();
+    },
+
+    attachLiveAudio(stream) {
+      return engineRef.current?.attachLiveAudio(stream)
+        ?? Promise.resolve();
+    },
+
+    handleLiveEvent(event) {
+      engineRef.current?.handleLiveEvent(event);
+    },
+
+    stopLiveVoice() {
+      engineRef.current?.stopLiveVoice();
+    },
+  }), []);
+
   const [status, setStatus] = useState<
     "loading" | "ready" | "error"
   >("loading");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     modeRef.current = mode;
     engineRef.current?.setMode(mode);
   }, [mode]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     visibleRef.current = visible;
     engineRef.current?.setVisible(visible);
   }, [visible]);
@@ -184,4 +235,6 @@ export default function Tiko3D({
       )}
     </div>
   );
-}
+});
+
+export default Tiko3D;

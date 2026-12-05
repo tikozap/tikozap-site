@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Orb } from "@/components/Orb";
 import Tiko3D from "@/components/Tiko3D";
+import type { Tiko3DHandle } from "@/components/Tiko3D";
+import { flushSync } from "react-dom";
 import { requestMicPermission } from "@/lib/audio-permission";
 import { connectRealtime } from "@/lib/realtime-webrtc";
 import type { VoiceSessionState } from "@/lib/voice-state";
@@ -36,6 +38,8 @@ export default function HeroDemoPanel() {
   const [mode, setMode] = useState<Mode>("idle");
   const [composerMode, setComposerMode] = useState<ComposerMode>("type");
   const [orbOpen, setOrbOpen] = useState(false);
+
+  const tiko3DRef = useRef<Tiko3DHandle>(null);
 
   const floatingAnchorRef = useRef<HTMLDivElement>(null);
   const workingAnchorRef = useRef<HTMLDivElement>(null);
@@ -120,6 +124,34 @@ const [userTranscript, setUserTranscript] = useState("");
 const [assistantTranscript, setAssistantTranscript] = useState("");
 
 const realtimeConnRef = useRef<any>(null);
+const voiceAbortRef = useRef<AbortController | null>(null);
+
+useEffect(() => {
+  return () => {
+    voiceAbortRef.current?.abort();
+    voiceAbortRef.current = null;
+
+    const conn = realtimeConnRef.current;
+    realtimeConnRef.current = null;
+
+    if (!conn) return;
+
+    try { conn.dc.close(); } catch {}
+
+    try {
+      conn.pc.getSenders().forEach(
+        (sender: RTCRtpSender) => sender.track?.stop()
+      );
+    } catch {}
+
+    try { conn.pc.close(); } catch {}
+
+    try {
+      conn.audioEl.pause();
+      conn.audioEl.srcObject = null;
+    } catch {}
+  };
+}, []);
 const userTranscriptBufferRef = useRef("");
 const assistantTranscriptBufferRef = useRef("");
 
@@ -220,6 +252,15 @@ function closePanel() {
 }
 
 function stopVoiceSession() {
+  voiceAbortRef.current?.abort();
+  voiceAbortRef.current = null;
+
+  try {
+    tiko3DRef.current?.stopLiveVoice();
+  } catch (error) {
+    console.warn("[Tiko3D] Animation cleanup failed:", error);
+  }
+
   setVoiceState("idle");
   setUserTranscript("");
   setAssistantTranscript("");
@@ -255,6 +296,7 @@ activeAssistantTranscriptIdRef.current = null;
 async function startVoiceSession() {
   if (
     realtimeConnRef.current ||
+    voiceAbortRef.current ||
     voiceState === "permission" ||
     voiceState === "listening" ||
     voiceState === "thinking" ||
@@ -263,16 +305,44 @@ async function startVoiceSession() {
     return;
   }
 
-  setComposerMode("speak");
-  setMode("panel");
-  setOrbOpen(true);
+  flushSync(() => {
+    setComposerMode("speak");
+    setMode("panel");
+    setOrbOpen(true);
+  });
+
+  const controller = new AbortController();
+  voiceAbortRef.current = controller;
+
+  const isCurrent = () =>
+    voiceAbortRef.current === controller &&
+    !controller.signal.aborted;
+
   setVoiceState("permission");
   setUserTranscript("");
   setAssistantTranscript("Checking microphone permission...");
 
+  // Animation is optional; voice must work independently.
+  try {
+    const tiko = tiko3DRef.current;
+
+    if (tiko?.startLiveVoice()) {
+      void tiko.prepareLiveAudio().catch(error => {
+        if (isCurrent()) {
+          console.warn("[Tiko3D] Audio preparation failed:", error);
+        }
+      });
+    }
+  } catch (error) {
+    console.warn("[Tiko3D] Live animation unavailable:", error);
+  }
+
   const permission = await requestMicPermission();
 
+  if (!isCurrent()) return;
+
   if (!permission.ok) {
+    stopVoiceSession();
     setVoiceState("error");
     setAssistantTranscript("Microphone access was denied or unsupported.");
     return;
@@ -283,6 +353,7 @@ async function startVoiceSession() {
 
   try {
 const res = await fetch("/api/realtime/session", {
+  signal: controller.signal,
   method: "POST",
   headers: {
     "Content-Type": "application/json",
@@ -294,7 +365,10 @@ const res = await fetch("/api/realtime/session", {
 
     const data = await res.json().catch(() => ({}));
 
+    if (!isCurrent()) return;
+
     if (!res.ok || !data?.ok || !data?.client_secret?.value) {
+      stopVoiceSession();
       setVoiceState("error");
       setAssistantTranscript(
         data?.error || "Failed to create realtime voice session."
@@ -303,7 +377,50 @@ const res = await fetch("/api/realtime/session", {
     }
 
     const conn = await connectRealtime(data.client_secret.value, {
+
+      onRemoteStream: (stream: MediaStream) => {
+        if (!isCurrent()) return;
+
+        try {
+          const tiko = tiko3DRef.current;
+
+          if (!tiko?.startLiveVoice()) return;
+
+          void tiko.attachLiveAudio(stream).catch(error => {
+            if (isCurrent()) {
+              console.warn(
+                "[Tiko3D] Remote audio attachment failed:",
+                error
+              );
+            }
+          });
+        } catch (error) {
+          console.warn(
+            "[Tiko3D] Audio animation unavailable:",
+            error
+          );
+        }
+      },
+
+      onRealtimeEvent: (event) => {
+        if (!isCurrent()) return;
+
+        try {
+          const tiko = tiko3DRef.current;
+
+          if (!tiko?.startLiveVoice()) return;
+
+          tiko.handleLiveEvent(event);
+        } catch (error) {
+          console.warn(
+            "[Tiko3D] Behavior event failed:",
+            error
+          );
+        }
+      },
+
  onUserTranscript: (text: string) => {
+    if (!isCurrent()) return;
   const trimmed = text.trim();
   if (!trimmed) return;
 
@@ -324,6 +441,7 @@ const res = await fetch("/api/realtime/session", {
 },
 
 onAssistantTranscript: (text: string) => {
+    if (!isCurrent()) return;
   const trimmed = text.trim();
   if (!trimmed) return;
 
@@ -359,17 +477,20 @@ onAssistantTranscript: (text: string) => {
 },
 
 onUserSpeechStart: () => {
+    if (!isCurrent()) return;
   userTranscriptBufferRef.current = "";
   activeUserTranscriptIdRef.current = createTranscriptId("user");
   setVoiceState("listening");
 },
 
 onUserSpeechStop: () => {
+    if (!isCurrent()) return;
   activeUserTranscriptIdRef.current = null;
   setVoiceState("thinking");
 },
 
 onAssistantSpeechStart: () => {
+    if (!isCurrent()) return;
   assistantTranscriptBufferRef.current = "";
   activeAssistantTranscriptIdRef.current =
     createTranscriptId("assistant");
@@ -379,11 +500,13 @@ onAssistantSpeechStart: () => {
 },
 
 onAssistantSpeechStop: () => {
+    if (!isCurrent()) return;
   activeAssistantTranscriptIdRef.current = null;
   setVoiceState("listening");
 },
 
 onInterrupted: () => {
+    if (!isCurrent()) return;
   activeAssistantTranscriptIdRef.current = null;
   assistantTranscriptBufferRef.current = "";
   setAssistantTranscript("");
@@ -391,15 +514,36 @@ onInterrupted: () => {
 },
 
       onError: (message: string) => {
+    if (!isCurrent()) return;
+
+        stopVoiceSession();
         setVoiceState("error");
         setAssistantTranscript(message);
       },
-    });
+    }, controller.signal);
+
+    if (!isCurrent()) {
+      try { conn.dc.close(); } catch {}
+      try {
+        conn.pc.getSenders().forEach(
+          sender => sender.track?.stop()
+        );
+      } catch {}
+      try { conn.pc.close(); } catch {}
+      try {
+        conn.audioEl.pause();
+        conn.audioEl.srcObject = null;
+      } catch {}
+      return;
+    }
 
     realtimeConnRef.current = conn;
     setVoiceState("listening");
     setAssistantTranscript("");
   } catch (e: any) {
+    if (!isCurrent()) return;
+
+    stopVoiceSession();
     setVoiceState("error");
     setAssistantTranscript(e?.message || "Voice session setup failed.");
   }
@@ -412,7 +556,7 @@ function dismissKeyboard() {
 }
 
 function toggleVoiceSession() {
-  if (realtimeConnRef.current) {
+  if (realtimeConnRef.current || voiceAbortRef.current) {
     stopVoiceSession();
     return;
   }
@@ -1055,6 +1199,7 @@ function toggleTextSpeechCapture() {
         }}
       >
         <Tiko3D
+          ref={tiko3DRef}
           mode={mode === "idle" ? "floating" : "working"}
           visible={tikoVisible}
           onActivate={() => {

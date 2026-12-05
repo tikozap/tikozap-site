@@ -50,20 +50,22 @@ export class TikoLiveBridge {
     }
 
     const generation = ++this.audioGeneration;
+    const audio = this.audio;
 
     const valid = () =>
       !this.disposed &&
       this.active &&
-      generation === this.audioGeneration;
+      generation === this.audioGeneration &&
+      audio === this.audio;
 
     const task = async () => {
       if (!valid()) return;
 
       try {
-        await this.audio.attach(stream);
+        await audio.attach(stream);
       } finally {
         if (!valid()) {
-          this.audio.detach();
+          audio.detach();
         }
       }
     };
@@ -248,7 +250,11 @@ export class TikoLiveBridge {
 
     this.behavior.stop();
 
-    this.audio.detach();
+    const previousAudio = this.audio;
+    this.audio = new TikoLiveLipSync();
+    this.audioQueue = Promise.resolve();
+
+    previousAudio.release();
     this.mouth.stop();
 
     this.engine.blink.enable();
@@ -268,16 +274,6 @@ export class TikoLiveBridge {
 
     this.disposed = true;
 
-    this.audioQueue.finally(() => {
-      this.audio.detach();
-
-      const context = this.audio.context;
-
-      this.audio.context = null;
-
-      if (context && context.state !== 'closed') {
-        context.close().catch(() => {});
-      }
-    });
+    this.audio.release();
   }
 }
