@@ -7,7 +7,7 @@ import { Orb } from "@/components/Orb";
 import Tiko3D from "@/components/Tiko3D";
 import type { Tiko3DHandle } from "@/components/Tiko3D";
 import { flushSync } from "react-dom";
-import { requestMicPermission } from "@/lib/audio-permission";
+
 import { connectRealtime } from "@/lib/realtime-webrtc";
 import type { VoiceSessionState } from "@/lib/voice-state";
 
@@ -337,16 +337,40 @@ async function startVoiceSession() {
     console.warn("[Tiko3D] Live animation unavailable:", error);
   }
 
-  const permission = await requestMicPermission();
+  let microphoneStream: MediaStream;
 
-  if (!isCurrent()) return;
+  try {
+    microphoneStream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+  } catch {
+    if (!isCurrent()) return;
 
-  if (!permission.ok) {
     stopVoiceSession();
     setVoiceState("error");
-    setAssistantTranscript("Microphone access was denied or unsupported.");
+    setAssistantTranscript(
+      "Microphone access was denied or unsupported."
+    );
     return;
   }
+
+  const releaseMicrophone = () => {
+    microphoneStream.getTracks().forEach(
+      track => track.stop()
+    );
+  };
+
+  if (!isCurrent()) {
+    releaseMicrophone();
+    return;
+  }
+
+  controller.signal.addEventListener(
+    "abort",
+    releaseMicrophone,
+    { once: true }
+  );
 
   setVoiceState("thinking");
   setAssistantTranscript("Connecting realtime voice...");
@@ -520,7 +544,7 @@ onInterrupted: () => {
         setVoiceState("error");
         setAssistantTranscript(message);
       },
-    }, controller.signal);
+    }, controller.signal, microphoneStream);
 
     if (!isCurrent()) {
       try { conn.dc.close(); } catch {}

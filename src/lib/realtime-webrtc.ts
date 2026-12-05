@@ -30,7 +30,8 @@ export type RealtimeConnection = {
 export async function connectRealtime(
   clientSecret: string,
   callbacks: RealtimeCallbacks = {},
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  microphoneStream?: MediaStream
 ): Promise<RealtimeConnection> {
   signal?.throwIfAborted();
   const pc = new RTCPeerConnection();
@@ -38,7 +39,8 @@ export async function connectRealtime(
   const audioEl = document.createElement("audio");
   audioEl.autoplay = true;
 
-  let localStream: MediaStream | null = null;
+  let localStream: MediaStream | null =
+    microphoneStream ?? null;
 
   function cleanup() {
     pc.ontrack = null;
@@ -74,9 +76,11 @@ export async function connectRealtime(
     }
   };
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-  });
+  const stream =
+    microphoneStream ??
+    await navigator.mediaDevices.getUserMedia({
+      audio: true,
+    });
 
   localStream = stream;
   signal?.throwIfAborted();
