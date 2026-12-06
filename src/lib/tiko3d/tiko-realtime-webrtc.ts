@@ -42,7 +42,27 @@ export async function connectRealtime(
   let localStream: MediaStream | null =
     microphoneStream ?? null;
 
+  let connectionFailed = false;
+  let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function clearDisconnectTimer() {
+    if (disconnectTimer !== null) {
+      clearTimeout(disconnectTimer);
+      disconnectTimer = null;
+    }
+  }
+
+  function reportConnectionFailure(message: string) {
+    if (signal?.aborted || connectionFailed) return;
+
+    connectionFailed = true;
+    clearDisconnectTimer();
+    callbacks.onError?.(message);
+  }
+
   function cleanup() {
+    clearDisconnectTimer();
+    pc.onconnectionstatechange = null;
     pc.ontrack = null;
 
     try {
@@ -91,6 +111,43 @@ export async function connectRealtime(
 
   const dc = pc.createDataChannel("oai-events");
 
+  pc.onconnectionstatechange = () => {
+    if (signal?.aborted || connectionFailed) {
+      clearDisconnectTimer();
+      return;
+    }
+
+    const state = pc.connectionState;
+
+    if (state === "failed" || state === "closed") {
+      reportConnectionFailure("Voice connection lost.");
+      return;
+    }
+
+    if (state === "disconnected") {
+      if (disconnectTimer === null) {
+        disconnectTimer = setTimeout(() => {
+          disconnectTimer = null;
+
+          if (
+            !signal?.aborted &&
+            pc.connectionState === "disconnected"
+          ) {
+            reportConnectionFailure("Voice connection lost.");
+          }
+        }, 8000);
+      }
+
+      return;
+    }
+
+    clearDisconnectTimer();
+  };
+
+  dc.onclose = () => {
+    reportConnectionFailure("Voice connection closed.");
+  };
+
   function interrupt() {
     if (dc.readyState !== "open") return;
 
@@ -131,7 +188,7 @@ export async function connectRealtime(
   };
 
   dc.onerror = () => {
-    callbacks.onError?.("Realtime error");
+    reportConnectionFailure("Realtime error");
   };
 
   dc.onmessage = (event) => {
@@ -244,9 +301,8 @@ export async function connectRealtime(
     speak,
   };
   } catch (error) {
+    signal?.removeEventListener("abort", cleanup);
     cleanup();
     throw error;
-  } finally {
-    signal?.removeEventListener("abort", cleanup);
   }
 }
