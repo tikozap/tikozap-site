@@ -375,6 +375,22 @@ async function startVoiceSession() {
   setVoiceState("thinking");
   setAssistantTranscript("Connecting realtime voice...");
 
+  const setupTimer = setTimeout(() => {
+    if (!isCurrent()) return;
+
+    stopVoiceSession();
+    setVoiceState("error");
+    setAssistantTranscript("Voice connection timed out.");
+  }, 30000);
+
+  const clearSetupTimer = () => clearTimeout(setupTimer);
+
+  controller.signal.addEventListener(
+    "abort",
+    clearSetupTimer,
+    { once: true }
+  );
+
   try {
 const res = await fetch("/api/realtime/session", {
   signal: controller.signal,
@@ -570,6 +586,9 @@ onInterrupted: () => {
     stopVoiceSession();
     setVoiceState("error");
     setAssistantTranscript(e?.message || "Voice session setup failed.");
+  } finally {
+    clearSetupTimer();
+    controller.signal.removeEventListener("abort", clearSetupTimer);
   }
 }
 
@@ -1437,6 +1456,11 @@ function toggleTextSpeechCapture() {
 .hero-voiceBody:has(.hero-voiceTranscript) {
   justify-content: flex-start;
   padding-top: 10px;
+}
+
+.hero-voiceBody:has(.hero-voiceTranscript)
+.hero-voiceControls:has(.hero-voiceError) {
+  margin-bottom: 64px;
 }
 
 .hero-voiceOrb {

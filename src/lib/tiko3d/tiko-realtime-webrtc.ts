@@ -200,6 +200,34 @@ export async function connectRealtime(
 
       console.log("RT_EVENT", type);
 
+      if (type === "error") {
+        const code = data?.error?.code;
+        const errorType = data?.error?.type;
+
+        const terminal =
+          code === "session_expired" ||
+          code === "insufficient_quota" ||
+          code === "invalid_api_key" ||
+          code === "authentication_error" ||
+          errorType === "authentication_error" ||
+          errorType === "server_error";
+
+        if (terminal) {
+          reportConnectionFailure("Voice service unavailable.");
+          return;
+        }
+
+        console.warn("Realtime server error", code, errorType);
+      }
+
+      if (
+        type === "response.done" &&
+        data?.response?.status === "failed"
+      ) {
+        reportConnectionFailure("Voice response failed.");
+        return;
+      }
+
       if (
         callbacks.onRealtimeEvent &&
         typeof type === "string"
@@ -289,6 +317,56 @@ export async function connectRealtime(
   await pc.setRemoteDescription({
     type: "answer",
     sdp: answer,
+  });
+
+  signal?.throwIfAborted();
+
+  await new Promise<void>((resolve, reject) => {
+    function removeListeners() {
+      pc.removeEventListener("connectionstatechange", checkReady);
+      dc.removeEventListener("open", checkReady);
+      dc.removeEventListener("close", checkReady);
+      signal?.removeEventListener("abort", onAbort);
+    }
+
+    function onAbort() {
+      removeListeners();
+      reject(new DOMException("Voice setup cancelled.", "AbortError"));
+    }
+
+    function checkReady() {
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+
+      if (
+        connectionFailed ||
+        pc.connectionState === "failed" ||
+        pc.connectionState === "closed" ||
+        dc.readyState === "closed" ||
+        dc.readyState === "closing"
+      ) {
+        removeListeners();
+        reject(new Error("Voice connection failed."));
+        return;
+      }
+
+      if (
+        pc.connectionState === "connected" &&
+        dc.readyState === "open"
+      ) {
+        removeListeners();
+        resolve();
+      }
+    }
+
+    pc.addEventListener("connectionstatechange", checkReady);
+    dc.addEventListener("open", checkReady);
+    dc.addEventListener("close", checkReady);
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    checkReady();
   });
 
   signal?.throwIfAborted();
