@@ -8,7 +8,7 @@ import Tiko3D from "@/components/Tiko3D";
 import type { Tiko3DHandle } from "@/components/Tiko3D";
 import { flushSync } from "react-dom";
 
-import { connectRealtime } from "@/lib/realtime-webrtc";
+import { connectRealtime } from "@/lib/tiko3d/tiko-realtime-webrtc";
 import type { VoiceSessionState } from "@/lib/voice-state";
 
 type Mode = "idle" | "panel";

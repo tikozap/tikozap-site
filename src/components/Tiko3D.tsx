@@ -14,7 +14,7 @@ import type {
   TikoMode,
 } from "@/lib/tiko3d/tiko-engine";
 
-import type { RealtimeEvent } from "@/lib/realtime-webrtc";
+import type { RealtimeEvent } from "@/lib/tiko3d/tiko-realtime-webrtc";
 
 export interface Tiko3DHandle {
   startLiveVoice(): boolean;

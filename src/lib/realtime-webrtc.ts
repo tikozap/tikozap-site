@@ -1,13 +1,6 @@
 // src/lib/realtime-webrtc.ts
 
-export type RealtimeEvent = {
-  type: string;
-  item?: { type?: string };
-};
-
 export type RealtimeCallbacks = {
-  onRemoteStream?: (stream: MediaStream) => void;
-  onRealtimeEvent?: (event: RealtimeEvent) => void;
   onUserTranscript?: (text: string) => void;
   onUserTranscriptCompleted?: (text: string) => void;
   onAssistantTranscript?: (text: string) => void;
@@ -29,61 +22,20 @@ export type RealtimeConnection = {
 
 export async function connectRealtime(
   clientSecret: string,
-  callbacks: RealtimeCallbacks = {},
-  signal?: AbortSignal,
-  microphoneStream?: MediaStream
+  callbacks: RealtimeCallbacks = {}
 ): Promise<RealtimeConnection> {
-  signal?.throwIfAborted();
   const pc = new RTCPeerConnection();
 
   const audioEl = document.createElement("audio");
   audioEl.autoplay = true;
 
-  let localStream: MediaStream | null =
-    microphoneStream ?? null;
-
-  function cleanup() {
-    pc.ontrack = null;
-
-    try {
-      localStream?.getTracks().forEach(track => track.stop());
-    } catch {}
-
-    try {
-      pc.close();
-    } catch {}
-
-    try {
-      audioEl.pause();
-      audioEl.srcObject = null;
-    } catch {}
-  }
-
-  signal?.addEventListener("abort", cleanup, { once: true });
-
-  try {
-    signal?.throwIfAborted();
-
   pc.ontrack = (e) => {
     audioEl.srcObject = e.streams[0];
-
-    if (callbacks.onRemoteStream && e.streams[0]) {
-      try {
-        callbacks.onRemoteStream(e.streams[0]);
-      } catch (error) {
-        console.warn("Remote audio observer failed", error);
-      }
-    }
   };
 
-  const stream =
-    microphoneStream ??
-    await navigator.mediaDevices.getUserMedia({
-      audio: true,
-    });
-
-  localStream = stream;
-  signal?.throwIfAborted();
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+  });
 
   stream.getTracks().forEach((track) => {
     pc.addTrack(track, stream);
@@ -136,23 +88,10 @@ export async function connectRealtime(
 
   dc.onmessage = (event) => {
     try {
-      if (signal?.aborted) return;
-
       const data = JSON.parse(event.data);
       const type = data?.type;
 
       console.log("RT_EVENT", type);
-
-      if (
-        callbacks.onRealtimeEvent &&
-        typeof type === "string"
-      ) {
-        try {
-          callbacks.onRealtimeEvent(data);
-        } catch (error) {
-          console.warn("Realtime event observer failed", error);
-        }
-      }
 
       if (type === "input_audio_buffer.speech_started") {
         callbacks.onUserSpeechStart?.();
@@ -203,16 +142,13 @@ export async function connectRealtime(
   };
 
   const offer = await pc.createOffer();
-  signal?.throwIfAborted();
   await pc.setLocalDescription(offer);
-  signal?.throwIfAborted();
 
   const sdpResponse = await fetch(
     "https://api.openai.com/v1/realtime/calls",
     {
       method: "POST",
       body: offer.sdp,
-      signal,
       headers: {
         Authorization: `Bearer ${clientSecret}`,
         "Content-Type": "application/sdp",
@@ -220,21 +156,12 @@ export async function connectRealtime(
     }
   );
 
-  if (!sdpResponse.ok) {
-    throw new Error(
-      `Realtime connection failed (${sdpResponse.status}).`
-    );
-  }
-
   const answer = await sdpResponse.text();
-  signal?.throwIfAborted();
 
   await pc.setRemoteDescription({
     type: "answer",
     sdp: answer,
   });
-
-  signal?.throwIfAborted();
 
   return {
     pc,
@@ -243,10 +170,4 @@ export async function connectRealtime(
     interrupt,
     speak,
   };
-  } catch (error) {
-    cleanup();
-    throw error;
-  } finally {
-    signal?.removeEventListener("abort", cleanup);
-  }
 }
