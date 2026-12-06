@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 export class TikoLiveBehavior {
   constructor(setState) {
     this.setState = setState;
@@ -35,7 +37,7 @@ export class TikoLiveBehavior {
     this.state = state;
     this.setState(state);
 
-    console.log('[Tiko Live Behavior]', state);
+    TIKO_DEBUG && console.log('[Tiko Live Behavior]', state);
   }
 
   handleEvent(event) {

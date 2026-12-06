@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 import * as THREE from 'three';
 
 export class TikoBlink {
@@ -57,7 +59,7 @@ export class TikoBlink {
       const minY = bounds.min.y;
       const maxY = bounds.max.y;
 
-      console.log('Blink bounds:', eyeName, minY, maxY);
+      TIKO_DEBUG && console.log('Blink bounds:', eyeName, minY, maxY);
 
       for (const root of [eye, catchlight]) {
         if (!root) continue;
@@ -145,7 +147,7 @@ export class TikoBlink {
       }
     }
 
-    console.log(
+    TIKO_DEBUG && console.log(
       'Blink controller ready:',
       this.meshes.length,
       'meshes'

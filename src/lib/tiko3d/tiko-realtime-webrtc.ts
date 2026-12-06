@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 // src/lib/realtime-webrtc.ts
 
 export type RealtimeEvent = {
@@ -184,7 +186,7 @@ export async function connectRealtime(
   }
 
   dc.onopen = () => {
-    console.log("Realtime data channel open");
+    TIKO_DEBUG && console.log("Realtime data channel open");
   };
 
   dc.onerror = () => {
@@ -198,7 +200,7 @@ export async function connectRealtime(
       const data = JSON.parse(event.data);
       const type = data?.type;
 
-      console.log("RT_EVENT", type);
+      TIKO_DEBUG && console.log("RT_EVENT", type);
 
       if (type === "error") {
         const code = data?.error?.code;

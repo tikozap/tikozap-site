@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 import { TikoPhoneticDiagnostics } from './tiko-phonetic-diagnostics.js';
 
 export class TikoLiveLipSync {
@@ -76,7 +78,7 @@ export class TikoLiveLipSync {
 
     this.active = true;
 
-    console.log(
+    TIKO_DEBUG && console.log(
       'PASS: Tiko live audio analyzer attached',
       this.context.sampleRate
     );
@@ -149,7 +151,7 @@ export class TikoLiveLipSync {
     if (now - this.lastLog >= 250) {
       this.lastLog = now;
 
-      console.log('[Tiko Live Audio]', {
+      TIKO_DEBUG && console.log('[Tiko Live Audio]', {
         rms: Number(rms.toFixed(4)),
         db: Number(db.toFixed(1)),
         low: Number(this.metrics.low.toFixed(4)),

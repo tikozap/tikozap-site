@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 import * as THREE from 'three';
 
 export class TikoMotion {
@@ -50,7 +52,7 @@ export class TikoMotion {
     this.rotation = new THREE.Quaternion();
     this.offset = new THREE.Vector3();
 
-    console.log('Motion controller ready:', {
+    TIKO_DEBUG && console.log('Motion controller ready:', {
       height: this.height,
       floatAmplitude: this.floatAmplitude
     });

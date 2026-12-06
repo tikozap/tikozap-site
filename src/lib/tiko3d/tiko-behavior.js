@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 export class TikoBehavior {
   constructor(motion) {
     this.motion = motion;
@@ -72,7 +74,7 @@ export class TikoBehavior {
         nextProfile.rollOffset = 0;
       }
 
-      console.log(
+      TIKO_DEBUG && console.log(
         'Listening posture:',
         nextProfile.rollOffset
       );
@@ -81,6 +83,6 @@ export class TikoBehavior {
     this.state = state;
     this.motion.setProfile(nextProfile);
 
-    console.log('Tiko behavior:', state);
+    TIKO_DEBUG && console.log('Tiko behavior:', state);
   }
 }

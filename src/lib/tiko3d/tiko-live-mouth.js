@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 const OPEN_DB = -44;
 const CLOSE_DB = -48;
 const FULL_DB = -15;
@@ -41,7 +43,7 @@ export class TikoLiveMouth {
 
     this.shapeWeights = [1, 0, 0, 0, 0];
 
-    console.log('[Tiko Live Mouth] Started');
+    TIKO_DEBUG && console.log('[Tiko Live Mouth] Started');
   }
 
   stop() {
@@ -52,7 +54,7 @@ export class TikoLiveMouth {
     this.opening = 0;
     this.lastUpdate = null;
 
-    console.log('[Tiko Live Mouth] Stopped');
+    TIKO_DEBUG && console.log('[Tiko Live Mouth] Stopped');
   }
 
   estimateShapes(metrics) {

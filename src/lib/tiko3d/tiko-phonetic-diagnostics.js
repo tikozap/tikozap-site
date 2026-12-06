@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 export class TikoPhoneticDiagnostics {
 
   constructor() {
@@ -13,7 +15,7 @@ export class TikoPhoneticDiagnostics {
     this.started = performance.now();
     this.recording = true;
 
-    console.log(
+    TIKO_DEBUG && console.log(
       'PASS: Phonetic recording started:',
       label
     );
@@ -89,7 +91,7 @@ export class TikoPhoneticDiagnostics {
         : null
     };
 
-    console.log(
+    TIKO_DEBUG && console.log(
       '[Tiko Phonetic Summary]',
       summary
     );

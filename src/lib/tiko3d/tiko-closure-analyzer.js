@@ -1,3 +1,5 @@
+import { TIKO_DEBUG } from './tiko-debug.js';
+
 export class TikoClosureAnalyzer {
   constructor() {
     this.analyser = null;
@@ -31,7 +33,7 @@ export class TikoClosureAnalyzer {
       this.analyser.frequencyBinCount
     );
 
-    console.log(
+    TIKO_DEBUG && console.log(
       'PASS: Short-window closure analyzer attached'
     );
   }
@@ -72,13 +74,13 @@ export class TikoClosureAnalyzer {
     this.started = performance.now();
     this.recording = true;
 
-    console.log('PASS: Closure recording started');
+    TIKO_DEBUG && console.log('PASS: Closure recording started');
   }
 
   stop() {
     this.recording = false;
 
-    console.log(
+    TIKO_DEBUG && console.log(
       'PASS: Closure recording stopped',
       this.records.length,
       'samples'
