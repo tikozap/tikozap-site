@@ -1013,7 +1013,25 @@ function toggleTextSpeechCapture() {
                       <path d="M12 19v4" />
                     </svg>
                   </button>
-                </div>
+                {voiceState === "error" ? (
+  <div className="hero-voiceError" role="alert">
+    {assistantTranscript ===
+    "Microphone access was denied or unsupported." ? (
+      <>
+        Please allow microphone access to use Voice,
+        or continue by text.
+      </>
+    ) : (
+      <>
+        Voice is temporarily unavailable.
+        <br />
+        Please try again or continue by text.
+      </>
+    )}
+  </div>
+) : null}
+
+</div>
 
 {voiceTranscriptEnabled ? (
   <section
@@ -1429,6 +1447,7 @@ function toggleTextSpeechCapture() {
 }
 
         .hero-voiceControls {
+          position: relative;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1554,6 +1573,21 @@ function toggleTextSpeechCapture() {
   border-color: #2563eb;
   background: #eff6ff;
   color: #2563eb;
+}
+
+
+.hero-voiceError {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(280px, 80vw);
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  font-weight: 400;
+  text-align: center;
+  pointer-events: none;
 }
 
 .hero-voiceTranscript {
